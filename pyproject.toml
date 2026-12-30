@@ -1,18 +1,20 @@
 [project]
 name = "fsga"
 version = "1.2.0"
-description = "Feature selection using a genetic algorithm"
+description = "Python library for feature selection with genetic algorithms on scikit-learn models. Includes RFE, LASSO and mutual information baselines, evaluation and plots."
 readme = "README.md"
 
 authors = [{name = "Piotr Krzysztof", email = "piotr@codextechnologies.org"}]
 license = "MIT"
 license-files = ["LICENSE"]
 requires-python = ">=3.11"
-keywords = ["genetic-algorithm", "feature-selection", "machine-learning", "optimization", "evolutionary-computation"]
+keywords = ["feature-selection", "genetic-algorithms", "evolutionary-algorithms", "machine-learning", "scikit-learn", "dimensionality-reduction", "cross-validation", "data-science"]
 
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Intended Audience :: Science/Research",
+    "Operating System :: POSIX :: Linux",
+    "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",
@@ -56,7 +58,7 @@ all = [
 [project.urls]
 Homepage = "https://github.com/straightchlorine/fsga"
 Documentation = "https://docs.fsga.piotrkrzysztof.dev/"
-Repository = "https://github.com/straightchlorine/fsga"
+Source = "https://github.com/straightchlorine/fsga"
 Issues = "https://github.com/straightchlorine/fsga/issues"
 Author = "https://piotrkrzysztof.dev"
 
