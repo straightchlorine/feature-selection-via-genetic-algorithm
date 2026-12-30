@@ -1,6 +1,6 @@
 [project]
 name = "fsga"
-version = "1.2.0"
+version = "1.2.1"
 description = "Python library for feature selection with genetic algorithms on scikit-learn models. Includes RFE, LASSO and mutual information baselines, evaluation and plots."
 readme = "README.md"
 
