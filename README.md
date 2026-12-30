@@ -112,7 +112,7 @@ by 5-fold cross-validation inside the training set, and the test set is used onc
 - On Iris and Wine the GA's mean accuracy is below using all features.
 
 Versions up to 1.1.9 reported 98.3%, 97.7% and 100%. Those figures were measured on the same
-data the GA selected on, so they were too high. See the [changelog](CHANGELOG.md).
+data the GA selected on, so they were too high.
 
 ```bash
 # Reproduce

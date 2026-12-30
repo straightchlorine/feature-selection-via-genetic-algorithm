@@ -137,8 +137,8 @@ uv run pytest tests/ --cov=fsga --cov-report=html
 | Wine | 96.5% | 8.2/13 (63%) | 98.2% | 97.7% | 96.4% | -1.8 pp (-3.9 to +0.4) |
 
 The GA does not beat the baselines (no significant difference after correction). Figures
-before the fix in CHANGELOG.md (98.3%, 97.7%, 100%) were measured on the selection data: do
-not quote them.
+from versions up to 1.1.9 (98.3%, 97.7%, 100%) were measured on the selection data: do not
+quote them.
 
 ---
 
