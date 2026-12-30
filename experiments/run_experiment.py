@@ -147,14 +147,15 @@ def generate_visualizations(runner, dataset_name, total_features, plots_dir):
     logger.info(f"  ✓ Generated {plot_count} plots in {plots_dir}")
 
 
-def run_experiment(config, generate_plots=True):
+def run_experiment(config, generate_plots=True, output="results"):
     """Run complete experiment with given configuration.
 
     Args:
         config: Configuration dictionary
         generate_plots: Whether to generate visualizations
+        output: Base directory for results
     """
-    results_dir = Path("results") / ("quick_test" if config == QUICK_CONFIG else "full_analysis")
+    results_dir = Path(output) / ("quick_test" if config == QUICK_CONFIG else "full_analysis")
 
     logger.info("=" * 80)
     logger.info("FEATURE SELECTION EXPERIMENT")
@@ -197,6 +198,11 @@ def run_experiment(config, generate_plots=True):
         logger.info("Running baseline methods...")
         for method in ["rfe", "lasso", "mi"]:
             runner.run_baseline_experiment(method, verbose=True)
+
+        # Control: random subsets of the size the GA chose in the same run
+        runner.run_baseline_experiment(
+            "random", k=runner.results["GA"]["n_features"], verbose=True
+        )
         runner.run_all_features_baseline(verbose=True)
 
         # Statistical comparison
@@ -261,6 +267,11 @@ def main():
         type=int,
         help="Number of runs per method (overrides default)"
     )
+    parser.add_argument(
+        "--output",
+        default="results",
+        help="Base directory for results (default: results)"
+    )
 
     args = parser.parse_args()
 
@@ -276,7 +287,7 @@ def main():
         config["n_runs"] = args.runs
 
     # Run experiment
-    run_experiment(config, generate_plots=not args.no_plots)
+    run_experiment(config, generate_plots=not args.no_plots, output=args.output)
 
 
 if __name__ == "__main__":

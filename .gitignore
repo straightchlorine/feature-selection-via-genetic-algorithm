@@ -1,4 +1,5 @@
 results/
+results_clean/
 
 # Python
 __pycache__/
