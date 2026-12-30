@@ -30,8 +30,9 @@ description: "What is finished in FSGA and what is not: engine, operators, basel
 - Elitism selector
 - Base selector abstract class
 
-**Evaluators** (3 implemented):
+**Evaluators** (4 implemented):
 - Accuracy evaluator
+- Cross-validated accuracy evaluator
 - F1-score evaluator
 - Balanced accuracy evaluator
 
@@ -41,13 +42,14 @@ description: "What is finished in FSGA and what is not: engine, operators, basel
 
 ### Phase 4: Benchmarking & Comparison (COMPLETE)
 
-**Baseline Methods** (6 implemented):
+**Baseline Methods** (7 implemented):
 - RFE (Recursive Feature Elimination)
 - LASSO (L1 regularization)
 - Mutual Information filter
 - Chi-squared filter
 - ANOVA F-value
 - All Features baseline
+- Random subset of the GA's size (control)
 
 **Statistical Analysis** (All implemented):
 - Wilcoxon signed-rank test
@@ -77,7 +79,7 @@ description: "What is finished in FSGA and what is not: engine, operators, basel
 
 ### Phase 6: Testing & Documentation (COMPLETE)
 
-**Testing** (290 tests, about 67% line coverage):
+**Testing** (295 tests, about 78% line coverage):
 - Unit tests for all operators
 - Unit tests for evaluators
 - Integration tests for complete workflows
@@ -104,9 +106,11 @@ description: "What is finished in FSGA and what is not: engine, operators, basel
 - Full visualization suite generation
 
 **Results Achieved**:
-- Breast Cancer: 98.3% accuracy with about 52% feature reduction
-- Iris: 97.7% accuracy with 35% feature reduction
-- Wine: 100% accuracy with about 45% feature reduction
+- Breast Cancer: 95.8% accuracy with about 51% feature reduction (all features: 95.9%)
+- Iris: 94.1% accuracy with about 54% feature reduction (all features: 95.2%)
+- Wine: 96.5% accuracy with about 37% feature reduction (all features: 98.2%)
+- The GA does not beat the baselines: no difference is significant after correction
+- Earlier figures (98.3%, 97.7%, 100%) were measured on the data the GA selected on
 
 ---
 

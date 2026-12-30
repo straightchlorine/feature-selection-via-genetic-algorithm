@@ -21,9 +21,9 @@ FSGA is a modular library for feature selection using genetic algorithms.
 ### Key Features
 
 - **Modular Design**: Swappable operators, selectors, and evaluators
-- **Multiple Operators**: 4 crossover operators, 4 selection strategies, 3 fitness functions
+- **Multiple Operators**: 4 crossover operators, 4 selection strategies, 4 fitness functions
 - **Baseline Comparisons**: Built-in RFE, LASSO, Mutual Information, Chi², ANOVA
-- **Statistical Testing**: Wilcoxon, Mann-Whitney, Cohen's d, Jaccard stability
+- **Statistical Testing**: Corrected resampled t-test, Wilcoxon, Mann-Whitney, Cohen's d, Jaccard stability
 - **Visualization**: 9 plot functions for analysis and comparison
 - **Experiment Framework**: `ExperimentRunner` for reproducible experiments
 - **Configuration**: YAML-based configuration system
@@ -36,12 +36,14 @@ from fsga.datasets.loader import load_dataset
 from fsga.evaluators.accuracy_evaluator import AccuracyEvaluator
 from fsga.ml.models import ModelWrapper
 
-# Load data
-X_train, X_test, y_train, y_test, _ = load_dataset('iris', split=True)
+# Load data: the GA selects on the validation set, never on the test set
+X_train, X_val, X_test, y_train, y_val, y_test, _ = load_dataset(
+    'iris', split=True, val_size=0.2
+)
 
 # Setup
 model = ModelWrapper('rf', n_estimators=50, random_state=42)
-evaluator = AccuracyEvaluator(X_train, y_train, X_test, y_test, model)
+evaluator = AccuracyEvaluator(X_train, y_train, X_val, y_val, model)
 
 # Run GA
 from fsga.selectors.tournament_selector import TournamentSelector
@@ -55,21 +57,39 @@ ga = GeneticAlgorithm(
     crossover_operator=UniformCrossover(),
     mutation_operator=BitFlipMutation(probability=0.01),
     population_size=50,
-    num_generations=100
+    num_generations=100,
+    early_stopping_patience=10
 )
 
 results = ga.evolve()
-print(f"Accuracy: {results['best_fitness']:.2%}")
+print(f"Validation accuracy: {results['best_fitness']:.2%}")
 print(f"Features: {results['best_chromosome'].sum()}/{X_train.shape[1]}")
+
+# Score the chosen features once on the test set, which the GA never saw
+selected = results['best_chromosome'] == 1
+model.fit(X_train[:, selected], y_train)
+print(f"Test accuracy: {model.score(X_test[:, selected], y_test):.2%}")
 ```
 
 ### Results
 
-| Dataset | GA Accuracy | Features Used | Improvement |
-|---------|-------------|---------------|-------------|
-| **Breast Cancer** | 98.3% | 14.3/30 (48%) | +2.6% vs all features |
-| **Iris** | 97.7% | 2.6/4 (65%) | +2.7% vs all features |
-| **Wine** | 100% | 7.2/13 (55%) | +1.7% vs all features |
+Mean test accuracy over 30 random 80/20 splits with a Random Forest. Features are selected
+by 5-fold cross-validation inside the training set, and the test set is used once per run.
+
+| Dataset | GA | Features used | All features | RFE | Random, same size | GA vs all features (95% CI) |
+|---------|----|---------------|--------------|-----|-------------------|-----------------------------|
+| Breast Cancer | 95.8% | 14.8/30 (49%) | 95.9% | 96.0% | 95.3% | 0.0 pp (-1.1 to +1.1) |
+| Iris | 94.1% | 1.8/4 (46%) | 95.2% | 96.3% | 85.6% | -1.1 pp (-3.7 to +1.5) |
+| Wine | 96.5% | 8.2/13 (63%) | 98.2% | 97.7% | 96.4% | -1.8 pp (-3.9 to +0.4) |
+
+- The GA does **not** beat the baselines. No difference is significant after correcting for
+  overlapping splits and for the 15 comparisons.
+- On Breast Cancer the GA drops half of the features at no measurable cost in accuracy. RFE
+  does the same in seconds instead of minutes.
+- On Iris and Wine the GA's mean accuracy is below using all features.
+
+Versions up to 1.1.9 reported 98.3%, 97.7% and 100%. Those figures were measured on the same
+data the GA selected on, so they were too high. See the [changelog](https://github.com/straightchlorine/fsga/blob/master/CHANGELOG.md).
 
 ## Installation
 

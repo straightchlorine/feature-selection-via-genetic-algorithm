@@ -25,12 +25,14 @@ from fsga.selectors.tournament_selector import TournamentSelector
 from fsga.operators.uniform_crossover import UniformCrossover
 from fsga.mutations.bitflip_mutation import BitFlipMutation
 
-# Load dataset
-X_train, X_test, y_train, y_test, feature_names = load_dataset('iris', split=True)
+# Load dataset: the GA selects on the validation set, never on the test set
+X_train, X_val, X_test, y_train, y_val, y_test, feature_names = load_dataset(
+    'iris', split=True, val_size=0.2
+)
 
 # Setup
 model = ModelWrapper('rf', n_estimators=50, random_state=42)
-evaluator = AccuracyEvaluator(X_train, y_train, X_test, y_test, model)
+evaluator = AccuracyEvaluator(X_train, y_train, X_val, y_val, model)
 selector = TournamentSelector(evaluator, tournament_size=3)
 crossover = UniformCrossover()
 mutation = BitFlipMutation(probability=0.01)
@@ -49,8 +51,13 @@ ga = GeneticAlgorithm(
 )
 
 results = ga.evolve()
-print(f"Accuracy: {results['best_fitness']:.4f}")
+print(f"Validation accuracy: {results['best_fitness']:.4f}")
 print(f"Features: {results['best_chromosome'].sum()}/{X_train.shape[1]}")
+
+# Score the chosen features once on the test set, which the GA never saw
+selected = results['best_chromosome'] == 1
+model.fit(X_train[:, selected], y_train)
+print(f"Test accuracy: {model.score(X_test[:, selected], y_test):.4f}")
 ```
 
 ## Configuration Files

@@ -23,6 +23,8 @@ uv run python -c "import fsga; print('FSGA imported successfully')"
 ### Step 1: Import Required Modules
 
 ```python
+import numpy as np
+
 from fsga.core.genetic_algorithm import GeneticAlgorithm
 from fsga.datasets.loader import load_dataset
 from fsga.evaluators.accuracy_evaluator import AccuracyEvaluator
@@ -36,16 +38,21 @@ from fsga.selectors.tournament_selector import TournamentSelector
 
 ```python
 # Load Iris dataset (150 samples, 4 features, 3 classes)
-X_train, X_test, y_train, y_test, feature_names = load_dataset('iris', split=True)
+# The GA selects on the validation set; the test set is kept for one final score
+X_train, X_val, X_test, y_train, y_val, y_test, feature_names = load_dataset(
+    'iris', split=True, val_size=0.2
+)
 
 print(f"Training set: {X_train.shape}")
+print(f"Validation set: {X_val.shape}")
 print(f"Test set: {X_test.shape}")
 print(f"Features: {feature_names}")
 ```
 
 **Output**:
 ```
-Training set: (120, 4)
+Training set: (90, 4)
+Validation set: (30, 4)
 Test set: (30, 4)
 Features: ['sepal length (cm)', 'sepal width (cm)', 'petal length (cm)', 'petal width (cm)']
 ```
@@ -53,11 +60,13 @@ Features: ['sepal length (cm)', 'sepal width (cm)', 'petal length (cm)', 'petal 
 ### Step 3: Configure GA Components
 
 ```python
+np.random.seed(42)  # the GA operators use NumPy's global random generator
+
 # 1. Model: Random Forest classifier
 model = ModelWrapper('rf', n_estimators=50, random_state=42)
 
 # 2. Evaluator: Measures fitness (accuracy on validation set)
-evaluator = AccuracyEvaluator(X_train, y_train, X_test, y_test, model)
+evaluator = AccuracyEvaluator(X_train, y_train, X_val, y_val, model)
 
 # 3. Selector: Tournament selection (choose 3, pick best)
 selector = TournamentSelector(evaluator, tournament_size=3)
@@ -91,8 +100,8 @@ results = ga.evolve()
 
 **Output** (abbreviated):
 ```
-Generation 1/50: Best=0.9333, Avg=0.7856, Diversity=46.67%
-Generation 2/50: Best=0.9333, Avg=0.8556, Diversity=40.00%
+Generation 1/50: Best=0.9667, Avg=0.8489, Diversity=46.67%
+Generation 2/50: Best=0.9667, Avg=0.9356, Diversity=26.67%
 ...
 Early stopping at generation 11 (no improvement for 10 generations)
 ```
@@ -108,7 +117,7 @@ selected_features = [feature_names[i] for i, bit in enumerate(best_chromosome) i
 print(f"\n{'='*60}")
 print("RESULTS")
 print(f"{'='*60}")
-print(f"Best Accuracy: {best_fitness:.4f}")
+print(f"Best Validation Accuracy: {best_fitness:.4f}")
 print(f"Features Selected: {sum(best_chromosome)}/{len(best_chromosome)}")
 print(f"Selected Features: {selected_features}")
 print(f"Generations Run: {len(results['best_fitness_history'])}")
@@ -119,15 +128,15 @@ print(f"Generations Run: {len(results['best_fitness_history'])}")
 ============================================================
 RESULTS
 ============================================================
-Best Accuracy: 0.9333
+Best Validation Accuracy: 0.9667
 Features Selected: 2/4
-Selected Features: ['petal length (cm)', 'petal width (cm)']
+Selected Features: ['sepal width (cm)', 'petal length (cm)']
 Generations Run: 11
 ```
 
 **Interpretation**:
-- GA found that only 2 features are needed!
-- Achieved 93.33% accuracy with just petal measurements
+- The GA kept 2 of 4 features
+- 96.67% is the score the GA maximized, so it is optimistic. Part 2 measures the test accuracy
 - Reduced dimensionality by 50%
 
 ---
@@ -147,8 +156,8 @@ plot_fitness_evolution(
 ```
 
 **What You'll See**:
-- Green line climbing from ~0.90 to ~0.93
-- Plateau around generation 1 (convergence)
+- A flat line at ~0.97: Iris has only 15 non-empty feature subsets, so the first generation already contains the best one
+- On larger datasets the line can also go down, because the GA keeps no elite. `best_chromosome` is still the best one seen in the whole run
 - Early stopping at generation 11
 
 ### Compare with Baseline
@@ -159,23 +168,29 @@ model_all = ModelWrapper('rf', n_estimators=50, random_state=42)
 model_all.fit(X_train, y_train)
 accuracy_all = model_all.score(X_test, y_test)
 
+# Refit on the selected features and score once on the same test set.
+# best_fitness is not comparable: the GA picked the features to maximize it.
+selected = best_chromosome == 1
+model.fit(X_train[:, selected], y_train)
+accuracy_ga = model.score(X_test[:, selected], y_test)
+
 print(f"\nComparison:")
-print(f"  GA (2 features): {best_fitness:.4f}")
+print(f"  GA ({selected.sum()} features): {accuracy_ga:.4f}")
 print(f"  All Features (4): {accuracy_all:.4f}")
-print(f"  Improvement: {(best_fitness - accuracy_all)*100:.2f}%")
-print(f"  Feature Reduction: 50%")
+print(f"  Difference: {(accuracy_ga - accuracy_all)*100:.2f} pp")
+print(f"  Feature Reduction: {(1 - selected.mean()):.0%}")
 ```
 
 **Output**:
 ```
 Comparison:
   GA (2 features): 0.9333
-  All Features (4): 0.9000
-  Improvement: 3.33%
+  All Features (4): 0.9333
+  Difference: 0.00 pp
   Feature Reduction: 50%
 ```
 
-GA achieved better accuracy with fewer features.
+The GA matched the accuracy of all features with half of them. One split of 30 test samples cannot show more than that: one sample is 3.33 pp.
 
 ---
 
@@ -213,7 +228,7 @@ for run in range(10):
     results = ga.evolve()
     all_chromosomes.append(results['best_chromosome'])
     all_accuracies.append(results['best_fitness'])
-    print(f"  Run {run+1}: Accuracy={results['best_fitness']:.4f}, Features={sum(results['best_chromosome'])}")
+    print(f"  Run {run+1}: Validation accuracy={results['best_fitness']:.4f}, Features={sum(results['best_chromosome'])}")
 
 # Calculate statistics
 mean_acc = np.mean(all_accuracies)
@@ -223,7 +238,7 @@ frequencies = feature_selection_frequency(all_chromosomes)
 print(f"\n{'='*60}")
 print("STABILITY ANALYSIS")
 print(f"{'='*60}")
-print(f"Mean Accuracy: {mean_acc:.4f} ± {std_acc:.4f}")
+print(f"Mean Validation Accuracy: {mean_acc:.4f} ± {std_acc:.4f}")
 print(f"\nFeature Selection Frequency:")
 for i, (name, freq) in enumerate(zip(feature_names, frequencies)):
     print(f"  {name}: {freq*100:.0f}% ({freq*10:.0f}/10 runs)")
@@ -232,28 +247,27 @@ for i, (name, freq) in enumerate(zip(feature_names, frequencies)):
 **Output**:
 ```
 Running GA 10 times for stability analysis...
-  Run 1: Accuracy=0.9333, Features=1
-  Run 2: Accuracy=0.9333, Features=3
-  Run 3: Accuracy=0.9333, Features=1
+  Run 1: Validation accuracy=0.9667, Features=2
+  Run 2: Validation accuracy=0.9667, Features=2
+  Run 3: Validation accuracy=0.9667, Features=2
   ...
-  Run 10: Accuracy=0.9333, Features=2
+  Run 10: Validation accuracy=0.9667, Features=2
 
 ============================================================
 STABILITY ANALYSIS
 ============================================================
-Mean Accuracy: 0.9333 ± 0.0000
+Mean Validation Accuracy: 0.9667 ± 0.0000
 
 Feature Selection Frequency:
   sepal length (cm): 0% (0/10 runs)
-  sepal width (cm): 30% (3/10 runs)
-  petal length (cm): 70% (7/10 runs)
-  petal width (cm): 70% (7/10 runs)
+  sepal width (cm): 100% (10/10 runs)
+  petal length (cm): 100% (10/10 runs)
+  petal width (cm): 0% (0/10 runs)
 ```
 
 **Interpretation**:
-- Petal measurements selected in 70% of runs
-- Sepal measurements less often selected → redundant
-- Accuracy is stable (no variance), though the selected subset varies
+- The search is stable: on the same data split, every run finds the same subset
+- This says nothing about stability across data. `ExperimentRunner` (Part 4) draws a new split for every run, and there the selected features change from run to run
 
 ### Visualize Feature Stability
 
@@ -333,34 +347,38 @@ plot_method_comparison(
 **Output**:
 ```
 GA vs RFE:
-  GA Mean: 0.9767
+  GA Mean: 0.9400
   RFE Mean: 0.9667
-  Improvement: 0.0100 (1.00%)
-  p-value: 0.1250
+  Improvement: -0.0267 (-2.67%)
+  p-value: 0.0312
+  p-value (corrected): 0.1206
   Significant: No
-  Effect Size (Cohen's d): 0.299
+  Effect Size (Cohen's d): -0.809
 
 GA vs LASSO:
-  GA Mean: 0.9767
+  GA Mean: 0.9400
   LASSO Mean: 0.9500
-  Improvement: 0.0267 (2.67%)
-  p-value: 0.0156
-  Significant: Yes
-  Effect Size (Cohen's d): 0.833
+  Improvement: -0.0100 (-1.00%)
+  p-value: 0.3750
+  p-value (corrected): 0.4717
+  Significant: No
+  Effect Size (Cohen's d): -0.317
 
 GA vs All Features:
-  GA Mean: 0.9767
+  GA Mean: 0.9400
   All Features Mean: 0.9500
-  Improvement: 0.0267 (2.67%)
-  p-value: 0.0156
-  Significant: Yes
-  Effect Size (Cohen's d): 0.833
+  Improvement: -0.0100 (-1.00%)
+  p-value: 0.3750
+  p-value (corrected): 0.4717
+  Significant: No
+  Effect Size (Cohen's d): -0.317
 ```
 
 **Interpretation**:
-- GA significantly outperforms LASSO and all features (p < 0.05), but not RFE
-- Large effect sizes against LASSO and all features (Cohen's d > 0.8)
-- 2.67% improvement over using all features
+- The GA does not beat any baseline on Iris. Its mean is lower than all three
+- `p-value` is a two-sided Wilcoxon test that treats the runs as independent. They are not: the random splits share most of their samples. `p-value (corrected)` accounts for that (Nadeau and Bengio, 2003) and decides `Significant`
+- LASSO keeps all 4 features here, so its result equals All Features
+- With several baselines, also correct for the number of comparisons (e.g. Holm)
 
 ---
 
@@ -409,7 +427,7 @@ class SparseAccuracyEvaluator(Evaluator):
 
 # Use the custom evaluator
 sparse_evaluator = SparseAccuracyEvaluator(
-    X_train, y_train, X_test, y_test,
+    X_train, y_train, X_val, y_val,
     model=ModelWrapper('rf', n_estimators=50, random_state=42),
     sparsity_weight=0.1  # Penalize 0.1 for each 100% features used
 )
@@ -524,5 +542,5 @@ def evaluate(self, chromosome):
 **For the report**:
 - Use ExperimentRunner for reproducible experiments
 - Generate plots with `run_experiment.py`
-- Include statistical tests (Wilcoxon, Cohen's d)
+- Include statistical tests (corrected p-value, Cohen's d)
 - Report feature stability (Jaccard index)

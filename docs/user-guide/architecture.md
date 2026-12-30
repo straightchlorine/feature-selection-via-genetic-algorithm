@@ -30,8 +30,9 @@ fsga/
 │   ├── ranking_selector.py
 │   └── elitism_selector.py
 │
-├── evaluators/    # Fitness Functions (3 types)
+├── evaluators/    # Fitness Functions (4 types)
 │   ├── accuracy_evaluator.py
+│   ├── cv_accuracy_evaluator.py
 │   ├── f1_evaluator.py
 │   └── balanced_accuracy_evaluator.py
 │
@@ -245,7 +246,7 @@ population_size = config.population_size
 - **Unit tests**: Each operator in isolation
 - **Integration tests**: Full GA workflow
 - **Edge case tests**: Empty features, single sample
-- **Coverage**: about 67% line coverage
+- **Coverage**: about 78% line coverage
 
 See module READMEs for detailed developer guides:
 - `fsga/core/README_DEV.md` - Core GA internals

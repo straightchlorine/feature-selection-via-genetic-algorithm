@@ -27,10 +27,12 @@ from fsga.datasets.loader import load_dataset
 from fsga.evaluators.accuracy_evaluator import AccuracyEvaluator
 from fsga.ml.models import ModelWrapper
 
-# Load data and setup
-X_train, X_test, y_train, y_test, _ = load_dataset('iris', split=True)
+# Load data and setup: the GA selects on the validation set, never on the test set
+X_train, X_val, X_test, y_train, y_val, y_test, _ = load_dataset(
+    'iris', split=True, val_size=0.2
+)
 model = ModelWrapper('rf', n_estimators=50, random_state=42)
-evaluator = AccuracyEvaluator(X_train, y_train, X_test, y_test, model)
+evaluator = AccuracyEvaluator(X_train, y_train, X_val, y_val, model)
 
 # Run GA
 from fsga.selectors.tournament_selector import TournamentSelector
@@ -49,16 +51,21 @@ ga = GeneticAlgorithm(
 )
 
 results = ga.evolve()
-print(f"Accuracy: {results['best_fitness']:.2%}")
+print(f"Validation accuracy: {results['best_fitness']:.2%}")
 print(f"Features: {results['best_chromosome'].sum()}/{X_train.shape[1]}")
+
+# Score the chosen features once on the test set, which the GA never saw
+selected = results['best_chromosome'] == 1
+model.fit(X_train[:, selected], y_train)
+print(f"Test accuracy: {model.score(X_test[:, selected], y_test):.2%}")
 ```
 
 ## Key Features
 
 - **Modular Design**: Swappable operators, selectors, and evaluators
-- **Multiple Operators**: 4 crossover operators, 4 selection strategies, 3 fitness functions
+- **Multiple Operators**: 4 crossover operators, 4 selection strategies, 4 fitness functions
 - **Baseline Comparisons**: Built-in RFE, LASSO, Mutual Information, Chi², ANOVA
-- **Statistical Testing**: Wilcoxon, Mann-Whitney, Cohen's d, Jaccard stability
+- **Statistical Testing**: Corrected resampled t-test, Wilcoxon, Mann-Whitney, Cohen's d, Jaccard stability
 - **Visualization**: 9 plot functions for analysis and comparison
 - **Experiment Framework**: `ExperimentRunner` for reproducible experiments
 - **Configuration**: YAML-based configuration system
@@ -71,7 +78,7 @@ fsga/
 ├── operators/     # Crossover: uniform, single-point, two-point, multi-point
 ├── mutations/     # Mutation: bitflip
 ├── selectors/     # Selection: tournament, roulette, ranking, elitism
-├── evaluators/    # Fitness: accuracy, F1, balanced accuracy
+├── evaluators/    # Fitness: accuracy, cross-validated accuracy, F1, balanced accuracy
 ├── ml/            # Model wrappers (sklearn integration)
 ├── datasets/      # Dataset loaders (iris, wine, breast_cancer, digits)
 ├── analysis/      # Baselines + ExperimentRunner
@@ -89,17 +96,28 @@ fsga/
 
 ## Example Results
 
-**Breast Cancer Dataset** (30 features → 14 features):
-- GA Accuracy: **98.3%** with **48% of features**
-- All Features: 95.7% with 100% of features
-- **+2.6% accuracy, 52% dimensionality reduction**
+Mean test accuracy over 30 random 80/20 splits with a Random Forest. Features are selected
+by 5-fold cross-validation inside the training set, and the test set is used once per run.
 
-**Iris Dataset** (4 features → 2.6 features):
-- GA Accuracy: **97.7%** with **65% of features**
-- Selected: petal length, petal width
+| Dataset | GA | Features used | All features | RFE | Random, same size | GA vs all features (95% CI) |
+|---------|----|---------------|--------------|-----|-------------------|-----------------------------|
+| Breast Cancer | 95.8% | 14.8/30 (49%) | 95.9% | 96.0% | 95.3% | 0.0 pp (-1.1 to +1.1) |
+| Iris | 94.1% | 1.8/4 (46%) | 95.2% | 96.3% | 85.6% | -1.1 pp (-3.7 to +1.5) |
+| Wine | 96.5% | 8.2/13 (63%) | 98.2% | 97.7% | 96.4% | -1.8 pp (-3.9 to +0.4) |
 
-**Wine Dataset** (13 features → 7.2 features):
-- GA Accuracy: **100%** with **55% of features**
+- The GA does **not** beat the baselines. No difference is significant after correcting for
+  overlapping splits and for the 15 comparisons.
+- On Breast Cancer the GA drops half of the features at no measurable cost in accuracy. RFE
+  does the same in seconds instead of minutes.
+- On Iris and Wine the GA's mean accuracy is below using all features.
+
+Versions up to 1.1.9 reported 98.3%, 97.7% and 100%. Those figures were measured on the same
+data the GA selected on, so they were too high. See the [changelog](CHANGELOG.md).
+
+```bash
+# Reproduce
+python experiments/run_experiment.py --runs 30 --output results_clean
+```
 
 ## Running Experiments
 
@@ -116,7 +134,7 @@ python experiments/run_experiment.py --datasets iris wine
 # Without visualizations (faster)
 python experiments/run_experiment.py --no-plots
 
-# Results saved to: results/{mode}/{dataset}/
+# Results saved to: results/{mode}/{dataset}/ (change the base with --output DIR)
 ```
 
 ## Tests
@@ -128,7 +146,7 @@ uv run pytest tests/ -v
 # With coverage
 uv run pytest tests/ --cov=fsga --cov-report=html
 
-# Current: 290 tests (about 67% line coverage)
+# Current: 295 tests (about 78% line coverage)
 ```
 
 ## Configuration

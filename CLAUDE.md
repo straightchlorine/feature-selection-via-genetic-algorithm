@@ -11,7 +11,7 @@ ML fitness evaluation on top.
 
 **Python**: >=3.11
 **Dependencies**: numpy, pandas, scikit-learn, matplotlib, seaborn, pyyaml, scipy
-**Tests**: pytest, 290 tests, 67% coverage
+**Tests**: pytest, 295 tests, 78% coverage
 **Linting**: ruff
 
 ---
@@ -24,7 +24,7 @@ fsga/
 ├── operators/      # Crossover: uniform, single-point, two-point, multi-point
 ├── mutations/      # Mutation: bitflip
 ├── selectors/      # Selection: tournament, roulette, ranking, elitism
-├── evaluators/     # Fitness: accuracy, F1, balanced accuracy
+├── evaluators/     # Fitness: accuracy, cross-validated accuracy, F1, balanced accuracy
 ├── ml/             # ModelWrapper (sklearn integration)
 ├── datasets/       # Dataset loaders (iris, wine, breast_cancer, digits)
 ├── analysis/       # Baselines + ExperimentRunner
@@ -33,7 +33,7 @@ fsga/
 ```
 
 Other key paths:
-- `tests/` -- 15 test files (pytest)
+- `tests/` -- 16 test files (pytest)
 - `experiments/run_experiment.py` -- main experiment script
 - `configs/` -- YAML configs (default, quick_test, high_dimensional, production)
 - `report/` -- LaTeX report (untracked, not committed)
@@ -102,7 +102,7 @@ uv run pytest tests/ --cov=fsga --cov-report=html
 1. **Don't mutate inputs** -- always copy chromosomes before modifying
 2. **Validate population size** -- tournament size can't exceed population size
 3. **Handle edge cases** -- empty feature selection, single feature, etc.
-4. **Data leakage** -- never use test set for fitness evaluation; use cross-validation on training set
+4. **Data leakage** -- never use test set for fitness evaluation; use cross-validation on training set (`CVAccuracyEvaluator`). `tests/test_experiment_runner.py` guards this
 5. **Random seeds** -- set seeds for reproducibility
 6. **Class imbalance** -- use balanced accuracy or F1 for imbalanced datasets
 
@@ -116,6 +116,7 @@ uv run pytest tests/ --cov=fsga --cov-report=html
 2. RFE (Recursive Feature Elimination)
 3. LASSO (L1 regularization)
 4. Mutual Information filter
+5. Random subset of the size the GA chose (control)
 
 ### Metrics reported
 
@@ -123,15 +124,21 @@ uv run pytest tests/ --cov=fsga --cov-report=html
 - Number of features selected
 - Computation time
 - Stability (Jaccard index across runs)
-- Statistical significance (Wilcoxon test, Cohen's d)
+- Statistical significance (corrected resampled t-test, Wilcoxon test, Cohen's d)
 
 ### Tested results
 
-| Dataset | GA Accuracy | Features Used | vs All Features |
-|---------|-------------|---------------|-----------------|
-| Breast Cancer | 98.3% | 14.3/30 (48%) | +2.6% |
-| Iris | 97.7% | 2.6/4 (65%) | +2.7% |
-| Wine | 100% | 7.2/13 (55%) | +1.7% |
+30 random 80/20 splits, Random Forest, fitness by 5-fold CV inside the training set:
+
+| Dataset | GA | Features used | All features | RFE | Random, same size | GA vs all features (95% CI) |
+|---------|----|---------------|--------------|-----|-------------------|-----------------------------|
+| Breast Cancer | 95.8% | 14.8/30 (49%) | 95.9% | 96.0% | 95.3% | 0.0 pp (-1.1 to +1.1) |
+| Iris | 94.1% | 1.8/4 (46%) | 95.2% | 96.3% | 85.6% | -1.1 pp (-3.7 to +1.5) |
+| Wine | 96.5% | 8.2/13 (63%) | 98.2% | 97.7% | 96.4% | -1.8 pp (-3.9 to +0.4) |
+
+The GA does not beat the baselines (no significant difference after correction). Figures
+before the fix in CHANGELOG.md (98.3%, 97.7%, 100%) were measured on the selection data: do
+not quote them.
 
 ---
 
