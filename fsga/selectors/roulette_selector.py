@@ -62,7 +62,7 @@ class RouletteSelector(Selector):
 
         # Handle non-positive fitness (shift to make all positive)
         if (fitness_scores <= 0).all():
-            fitness_scores = fitness_scores - fitness_scores.min() + 1e-10
+            fitness_scores = fitness_scores - np.min(fitness_scores) + 1e-10
 
         # Calculate selection probabilities (proportional to fitness)
         probabilities = fitness_scores / fitness_scores.sum()

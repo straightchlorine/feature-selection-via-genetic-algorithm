@@ -395,7 +395,7 @@ class RandomSelector(BaselineSelector):
             self: Fitted selector
         """
         rng = np.random.default_rng(self.random_state)
-        self.scores_ = rng.random(X.shape[1])
+        self.scores_ = rng.random((X.shape[1],))
         self.selected_features_ = np.argsort(-self.scores_)[: self.k]
         return self
 

@@ -74,7 +74,8 @@ class Selector(ABC):
             np.ndarray: Sampled chromosomes
         """
         indices = np.random.choice(len(self.population), size, replace=replace)
-        return self.population[indices]
+        sample: np.ndarray = self.population[indices]
+        return sample
 
     def __str__(self):
         return f"{self.__class__.__name__}"
