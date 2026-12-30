@@ -90,3 +90,10 @@
     </script>
   {% endif %}
 {% endblock %}
+
+{% block scripts %}
+  {{ super() }}
+  <script>
+    document.querySelectorAll('.md-search[role=dialog]').forEach(function (e) { e.setAttribute('aria-label', 'Search'); });
+  </script>
+{% endblock %}
