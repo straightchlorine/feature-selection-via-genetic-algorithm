@@ -11,7 +11,7 @@ ML fitness evaluation on top.
 
 **Python**: >=3.11
 **Dependencies**: numpy, pandas, scikit-learn, matplotlib, seaborn, pyyaml, scipy
-**Tests**: pytest, 295 tests, 78% coverage
+**Tests**: pytest, 296 tests, 78% coverage
 **Linting**: ruff
 
 ---

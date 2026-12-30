@@ -58,6 +58,15 @@ class TestExperimentRunner:
         np.testing.assert_array_equal(control["n_features"], ga_sizes)
         assert "RANDOM" in runner.compare_methods(verbose=False)
 
+    def test_runner_accepts_a_model_without_random_state(self):
+        runner = ExperimentRunner("iris", model_type="knn", n_runs=2)
+
+        runner.run_ga_experiment(**GA_PARAMS)
+        runner.run_baseline_experiment("mi")
+        runner.run_all_features_baseline()
+
+        assert set(runner.compare_methods(verbose=False)) == {"MI", "All Features"}
+
 
 def test_cv_evaluator_matches_sklearn_and_scores_empty_subset_zero():
     X_train, _, y_train, _, _ = load_dataset("iris", split=True)

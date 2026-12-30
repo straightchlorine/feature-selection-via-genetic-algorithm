@@ -79,7 +79,7 @@ description: "What is finished in FSGA and what is not: engine, operators, basel
 
 ### Phase 6: Testing & Documentation (COMPLETE)
 
-**Testing** (295 tests, about 78% line coverage):
+**Testing** (296 tests, about 78% line coverage):
 - Unit tests for all operators
 - Unit tests for evaluators
 - Integration tests for complete workflows

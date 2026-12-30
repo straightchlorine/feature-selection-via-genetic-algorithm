@@ -59,6 +59,9 @@ class ModelWrapper:
                 f"Available: {list(self.SUPPORTED_MODELS.keys())}"
             )
 
+        if model_type == "knn":
+            kwargs.pop("random_state", None)  # KNN is deterministic and takes no seed
+
         self.model_type = model_type
         self.model = self.SUPPORTED_MODELS[model_type](**kwargs)
 

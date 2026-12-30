@@ -146,7 +146,7 @@ uv run pytest tests/ -v
 # With coverage
 uv run pytest tests/ --cov=fsga --cov-report=html
 
-# Current: 295 tests (about 78% line coverage)
+# Current: 296 tests (about 78% line coverage)
 ```
 
 ## Configuration
