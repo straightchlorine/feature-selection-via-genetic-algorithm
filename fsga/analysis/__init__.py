@@ -5,6 +5,7 @@ from fsga.analysis.baselines import (
     Chi2Selector,
     LASSOSelector,
     MutualInfoSelector,
+    RandomSelector,
     RFESelector,
     get_baseline_selector,
 )
@@ -17,5 +18,6 @@ __all__ = [
     "MutualInfoSelector",
     "Chi2Selector",
     "ANOVASelector",
+    "RandomSelector",
     "get_baseline_selector",
 ]

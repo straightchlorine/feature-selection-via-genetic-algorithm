@@ -382,3 +382,33 @@ def mann_whitney_test(
     )
 
     return {"statistic": statistic, "p_value": p_value, "significant": p_value < 0.05}
+
+
+def corrected_resampled_ttest(
+    group_a: np.ndarray, group_b: np.ndarray, test_train_ratio: float = 0.25
+) -> float:
+    """Paired t-test for scores from repeated random train/test splits.
+
+    Repeated splits share samples, so their scores are not independent and the
+    usual paired tests give p-values that are too small. This applies the
+    variance correction of Nadeau and Bengio (2003).
+
+    Args:
+        group_a: First group (e.g., GA accuracies), paired by split
+        group_b: Second group (e.g., RFE accuracies)
+        test_train_ratio: n_test / n_train (0.25 for the default 80/20 split)
+
+    Returns:
+        float: Two-sided p-value (1.0 if the groups are identical)
+    """
+    differences = np.asarray(group_a) - np.asarray(group_b)
+    if not differences.any():
+        return 1.0
+
+    n = len(differences)
+    variance = np.var(differences, ddof=1) * (1 / n + test_train_ratio)
+    if variance == 0:
+        return 0.0
+
+    t_statistic = np.mean(differences) / np.sqrt(variance)
+    return float(2 * stats.t.sf(abs(t_statistic), df=n - 1))

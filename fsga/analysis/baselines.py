@@ -371,11 +371,55 @@ class ANOVASelector(BaselineSelector):
         return "ANOVA"
 
 
+class RandomSelector(BaselineSelector):
+    """Uniformly random feature subset: the control for a subset's size alone."""
+
+    def __init__(self, k: int = 10, random_state: int = 42):
+        """Initialize random selector.
+
+        Args:
+            k: Number of features to select
+            random_state: Random seed
+        """
+        super().__init__(random_state)
+        self.k = k
+
+    def fit(self, X: np.ndarray, y: np.ndarray) -> "RandomSelector":
+        """Draw k features, ignoring the values of X and y.
+
+        Args:
+            X: Feature matrix
+            y: Target vector
+
+        Returns:
+            self: Fitted selector
+        """
+        rng = np.random.default_rng(self.random_state)
+        self.scores_ = rng.random(X.shape[1])
+        self.selected_features_ = np.argsort(-self.scores_)[: self.k]
+        return self
+
+    def get_selected_features(self, k: int | None = None) -> np.ndarray:
+        """Get selected features.
+
+        Args:
+            k: Number of features to select (if None, use fitted k)
+
+        Returns:
+            np.ndarray: Indices of selected features
+        """
+        k = k or self.k
+        return np.argsort(-cast(np.ndarray, self.scores_))[:k]
+
+    def __str__(self):
+        return "Random"
+
+
 def get_baseline_selector(method: str, **kwargs) -> BaselineSelector:
     """Factory function to get baseline selector by name.
 
     Args:
-        method: Selector name ('rfe', 'lasso', 'mi', 'chi2', 'anova')
+        method: Selector name ('rfe', 'lasso', 'mi', 'chi2', 'anova', 'random')
         **kwargs: Additional arguments passed to selector
 
     Returns:
@@ -393,6 +437,7 @@ def get_baseline_selector(method: str, **kwargs) -> BaselineSelector:
         "mutual_info": MutualInfoSelector,
         "chi2": Chi2Selector,
         "anova": ANOVASelector,
+        "random": RandomSelector,
     }
 
     method_lower = method.lower()
@@ -406,7 +451,7 @@ def get_baseline_selector(method: str, **kwargs) -> BaselineSelector:
         k_value = kwargs.pop("k")
         if method_lower == "rfe":
             kwargs["n_features_to_select"] = k_value
-        elif method_lower in ["mi", "mutual_info", "chi2", "anova"]:
+        elif method_lower in ["mi", "mutual_info", "chi2", "anova", "random"]:
             kwargs["k"] = k_value
         # LASSO doesn't use k parameter, so we ignore it
 
