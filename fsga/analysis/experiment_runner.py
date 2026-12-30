@@ -6,6 +6,7 @@ and generating results with statistical analysis.
 
 import logging
 import time
+from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
@@ -15,13 +16,14 @@ from sklearn.metrics import accuracy_score, f1_score
 from fsga.analysis.baselines import get_baseline_selector
 from fsga.core.genetic_algorithm import GeneticAlgorithm
 from fsga.datasets.loader import load_dataset
-from fsga.evaluators.accuracy_evaluator import AccuracyEvaluator
+from fsga.evaluators.cv_accuracy_evaluator import CVAccuracyEvaluator
 from fsga.ml.models import ModelWrapper
 from fsga.mutations.bitflip_mutation import BitFlipMutation
 from fsga.operators.uniform_crossover import UniformCrossover
 from fsga.selectors.tournament_selector import TournamentSelector
 from fsga.utils.metrics import (
     cohens_d,
+    corrected_resampled_ttest,
     jaccard_stability,
     mann_whitney_test,
     wilcoxon_test,
@@ -104,9 +106,10 @@ class ExperimentRunner:
                 self.dataset_name, split=True, random_state=seed
             )
 
-            # Setup GA components
+            # Setup GA components. Fitness must never see X_test/y_test.
+            np.random.seed(seed)  # the GA operators draw from the global generator
             model = ModelWrapper(self.model_type, random_state=seed)
-            evaluator = AccuracyEvaluator(X_train, y_train, X_test, y_test, model)
+            evaluator = CVAccuracyEvaluator(X_train, y_train, model, random_state=seed)
             selector = TournamentSelector(evaluator, tournament_size=3)
             crossover = UniformCrossover()
             mutation = BitFlipMutation(probability=mutation_rate)
@@ -180,13 +183,17 @@ class ExperimentRunner:
         return ga_results
 
     def run_baseline_experiment(
-        self, method: str = "rfe", k: int | None = None, verbose: bool = False
+        self,
+        method: str = "rfe",
+        k: int | Sequence[int] | np.ndarray | None = None,
+        verbose: bool = False,
     ) -> dict:
         """Run baseline feature selection method.
 
         Args:
-            method: Baseline method ('rfe', 'lasso', 'mi', 'chi2', 'anova')
-            k: Number of features to select (if None, uses method default)
+            method: Baseline method ('rfe', 'lasso', 'mi', 'chi2', 'anova', 'random')
+            k: Number of features to select, one value or one per run
+                (if None, uses method default)
             verbose: Whether to print progress
 
         Returns:
@@ -215,7 +222,8 @@ class ExperimentRunner:
             if k is None:
                 k_to_use = X_train.shape[1] // 2  # Select half by default
             else:
-                k_to_use = min(k, X_train.shape[1])
+                k_run = np.broadcast_to(k, self.n_runs)[run_idx]
+                k_to_use = min(int(k_run), X_train.shape[1])
 
             # Run baseline
             start_time = time.time()
@@ -350,21 +358,25 @@ class ExperimentRunner:
             # Statistical tests
             if len(ga_accuracies) == len(baseline_accuracies):
                 # Paired test
-                stat_test = wilcoxon_test(
-                    ga_accuracies, baseline_accuracies, alternative="greater"
+                stat_test = wilcoxon_test(ga_accuracies, baseline_accuracies)
+                # The splits overlap, so significance comes from the corrected test
+                p_corrected = corrected_resampled_ttest(
+                    ga_accuracies, baseline_accuracies
                 )
+                significant = p_corrected < 0.05
             else:
                 # Unpaired test
-                stat_test = mann_whitney_test(
-                    ga_accuracies, baseline_accuracies, alternative="greater"
-                )
+                stat_test = mann_whitney_test(ga_accuracies, baseline_accuracies)
+                p_corrected = float("nan")  # defined for paired splits only
+                significant = stat_test["significant"]
 
             # Effect size
             effect_size = cohens_d(ga_accuracies, baseline_accuracies)
 
             comparisons[method_name] = {
                 "p_value": stat_test["p_value"],
-                "significant": stat_test["significant"],
+                "p_value_corrected": p_corrected,
+                "significant": significant,
                 "effect_size": effect_size,
                 "ga_mean": np.mean(ga_accuracies),
                 "baseline_mean": np.mean(baseline_accuracies),
@@ -381,6 +393,7 @@ class ExperimentRunner:
                     f"  Improvement: {comparisons[method_name]['improvement']:.4f} ({comparisons[method_name]['improvement'] * 100:.2f}%)"
                 )
                 logger.info(f"  p-value: {comparisons[method_name]['p_value']:.4f}")
+                logger.info(f"  p-value (corrected): {p_corrected:.4f}")
                 logger.info(
                     f"  Significant: {'Yes' if comparisons[method_name]['significant'] else 'No'}"
                 )

@@ -41,6 +41,18 @@ fitness = evaluator.evaluate(chromosome)
 
 **Use case**: Balanced datasets, general purpose
 
+#### `cv_accuracy_evaluator.py`
+Mean accuracy over stratified folds of the training data. `ExperimentRunner` uses it.
+
+```python
+evaluator = CVAccuracyEvaluator(X_train, y_train, model, n_splits=5)
+```
+
+**Use case**: Small datasets, where a held-out validation score is too noisy to select on
+
+Whichever evaluator you use, never pass it the test set: the GA selects features to
+maximize this score, so the score is optimistic for the data it was computed on.
+
 #### `balanced_evaluator.py`
 Balanced accuracy (average of per-class recalls).
 
